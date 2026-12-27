@@ -51,10 +51,10 @@ public final class TaczHudRenderer {
         if (!TaczState.aiming) {
             double spd = mc.player.getDeltaMovement().horizontalDistance();
             float moveGap = (float) Math.min(10.0, spd * 28.0) + (mc.player.onGround() ? 0.0f : 5.0f);
-            float laserTight = TaczState.hasLaser ? 0.65f : 1.0f;
-            int gap = Math.max(4, Math.round((5.0f + moveGap + TaczState.crosshairBloom) * laserTight));
+            float laserTight = (TaczState.hasLaser ? 0.65f : 1.0f) * (TaczState.crouching ? 0.78f : 1.0f);
+            int gap = Math.max(3, Math.round((5.0f + moveGap + TaczState.crosshairBloom) * laserTight));
             int len = 5;
-            int col = TaczState.hasLaser ? 0xCC55FF99 : 0xCCE8F7FF;
+            int col = TaczState.laserColor == 1 ? 0xCCFF5566 : TaczState.laserColor == 2 ? 0xCC55FF99 : TaczState.laserColor == 3 ? 0xCC55EEFF : 0xCCE8F7FF;
             int shadow = 0x70000000;
 
             // Top, Bottom, Left, Right dynamic bars
@@ -91,10 +91,11 @@ public final class TaczHudRenderer {
         gfx.fill(x0, y0, x0 + 2, y0 + cardH, 0xFF3BD8FF);
         gfx.fill(x0, y0, x0 + cardW, y0 + 1, 0x443BD8FF);
 
-        // Line 1: Weapon Name + Suppressor/Laser tags
+        // Line 1: Weapon Name + Suppressor/Laser/Crouch tags
         String title = TaczState.gunName;
         if (TaczState.suppressed) title += " §7[消音]";
-        if (TaczState.hasLaser) title += " §a[激光]";
+        if (TaczState.hasLaser) title += (TaczState.laserColor == 1 ? " §c[红激]" : TaczState.laserColor == 2 ? " §a[绿激]" : " §b[青激]");
+        if (TaczState.crouching) title += " §e[稳枪]";
         gfx.text(font, title, x0 + 7, y0 + 5, 0xFFEBF6FF, true);
 
         // Line 2: Big Ammo Readout + Fire Mode & Zoom Stage

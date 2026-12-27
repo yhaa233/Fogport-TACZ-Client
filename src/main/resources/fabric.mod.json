@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "id": "fogport_tacz_client",
-  "version": "1.0.0+mc26.3",
+  "version": "2.0.0+mc26.3",
   "name": "雾港封锁 · 永恒工坊 TACZ 增强模组 (Fogport TACZ Client)",
   "description": "星潮群岛《雾港封锁》专用可选客户端战术增强模组：支持 R 换弹、N 切换倍镜焦段、B 切换开火模式、Z 打开 6 槽位配件改装台、V 3D 枪械检视、H 切换按住/点按开镜、长按左键全自动连射、60+FPS 丝滑后坐力回正、真光学高倍变焦与灵敏度阻尼、以及 TACZ 战术弹药/命中反馈 HUD。",
   "authors": ["星潮群岛 · yhaa233"],

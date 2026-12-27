@@ -10,6 +10,7 @@ public final class TaczState {
     public static boolean suppressed = false;
     public static boolean hasLaser = false;
     public static boolean reloading = false;
+    public static boolean crouching = false;
     public static boolean holdAdsMode = false;
 
     public static int mag = 0;
@@ -18,6 +19,8 @@ public final class TaczState {
     public static int fireMode = 0;
     public static int scopeId = 0;
     public static int zoomStages = 1;
+    public static int laserColor = 0;
+    public static int gunClass = 0;
 
     public static String gunName = "";
     public static String zoomLabel = "1.0x";
@@ -27,20 +30,23 @@ public final class TaczState {
     public static float smoothZoom = 1.0f;
     public static float reloadProgress = 0.0f;
 
-    // Smooth TACZ frame-interpolated recoil + spring recovery
+    // Smooth TACZ frame-interpolated recoil, kickback, sprint pose, bolt cycle, inspect
     public static float recoilPitchQueue = 0.0f;
     public static float recoilYawQueue = 0.0f;
     public static float recoilRecoverPitch = 0.0f;
     public static float gunKickback = 0.0f;
+    public static float sprintBlend = 0.0f;
+    public static float boltProgress = 0.0f;
+    public static boolean boltCycling = false;
     public static float crosshairBloom = 0.0f;
 
-    // Hitmarker state (1=hit, 2=headshot, 3=kill)
     public static byte hitType = 0;
     public static float hitTimer = 0.0f;
 
-    // 3D Weapon Inspect animation (V key)
     public static float inspectProgress = 0.0f;
     public static boolean inspecting = false;
+
+    public static FogPayloads.RefitPayload latestRefit = null;
 
     private static long lastFrameNanos = 0L;
 
@@ -52,8 +58,9 @@ public final class TaczState {
         suppressed = false;
         hasLaser = false;
         reloading = false;
+        crouching = false;
         mag = maxMag = reserve = 0;
-        fireMode = scopeId = 0;
+        fireMode = scopeId = laserColor = gunClass = 0;
         zoomStages = 1;
         gunName = "";
         zoomLabel = "1.0x";
@@ -61,15 +68,14 @@ public final class TaczState {
         targetZoom = 1.0f;
         smoothZoom = 1.0f;
         reloadProgress = 0.0f;
-        recoilPitchQueue = 0.0f;
-        recoilYawQueue = 0.0f;
-        recoilRecoverPitch = 0.0f;
-        gunKickback = 0.0f;
-        crosshairBloom = 0.0f;
+        recoilPitchQueue = recoilYawQueue = recoilRecoverPitch = 0.0f;
+        gunKickback = sprintBlend = boltProgress = crosshairBloom = 0.0f;
+        boltCycling = false;
         hitType = 0;
         hitTimer = 0.0f;
         inspecting = false;
         inspectProgress = 0.0f;
+        latestRefit = null;
         lastFrameNanos = 0L;
     }
 
@@ -82,6 +88,7 @@ public final class TaczState {
         suppressed = (f & 4) != 0;
         hasLaser = (f & 8) != 0;
         reloading = (f & 16) != 0;
+        crouching = (f & 32) != 0;
 
         mag = pkt.mag();
         maxMag = pkt.maxMag();
@@ -89,6 +96,8 @@ public final class TaczState {
         fireMode = pkt.fireMode();
         scopeId = pkt.scopeId();
         zoomStages = Math.max(1, pkt.zoomStages());
+        laserColor = pkt.laserColor();
+        gunClass = pkt.gunClass();
         targetZoom = holdingGun && aiming ? Math.max(1.0f, pkt.targetZoom()) : 1.0f;
         reloadProgress = pkt.reloadProgress();
         gunName = pkt.gunName();
@@ -104,10 +113,17 @@ public final class TaczState {
             recoilPitchQueue += pkt.recoilPitch();
             recoilYawQueue += pkt.recoilYaw();
             recoilRecoverPitch = Math.min(2.6f, recoilRecoverPitch + pkt.recoilPitch() * 0.42f);
-            gunKickback = Math.min(1.0f, gunKickback + 0.65f);
+            gunKickback = Math.min(1.0f, gunKickback + 0.68f);
             crosshairBloom = Math.min(14.0f, crosshairBloom + 4.5f);
             inspecting = false;
             inspectProgress = 0.0f;
+            // Eject brass shell casing particle!
+            TaczEffects.ejectShellCasing();
+            // Trigger bolt-action animation for Snipers (gunClass == 3)
+            if (gunClass == 3) {
+                boltCycling = true;
+                boltProgress = 0.0f;
+            }
         }
 
         if (pkt.hitEvent() > 0) {
@@ -122,7 +138,6 @@ public final class TaczState {
         inspectProgress = 0.0f;
     }
 
-    /** Called every render frame from CameraFovMixin for smooth 60-240fps TACZ physics. */
     public static void stepFrame() {
         long now = System.nanoTime();
         if (lastFrameNanos == 0L) {
@@ -134,17 +149,21 @@ public final class TaczState {
 
         if (!active) {
             smoothZoom = 1.0f;
+            sprintBlend = 0.0f;
             return;
         }
 
-        // Smooth TACZ optical ADS & variable focal zoom interpolation
         float zoomAlpha = 1.0f - (float) Math.exp(-16.0f * dt);
         smoothZoom += (targetZoom - smoothZoom) * zoomAlpha;
         if (Math.abs(targetZoom - smoothZoom) < 0.002f) smoothZoom = targetZoom;
 
-        // Smooth TACZ camera recoil kick + gentle spring settle recovery
         Minecraft mc = Minecraft.getInstance();
         if (mc.player != null && mc.gui.screen() == null) {
+            // Tactical sprint pose blend
+            float targetSprint = (holdingGun && mc.player.isSprinting() && !aiming && !reloading && !inspecting && gunKickback < 0.05f) ? 1.0f : 0.0f;
+            sprintBlend += (targetSprint - sprintBlend) * (1.0f - (float) Math.exp(-13.0f * dt));
+
+            // Smooth TACZ camera recoil kick + spring settle recovery
             float kickStep = 1.0f - (float) Math.exp(-34.0f * dt);
             float dp = recoilPitchQueue * kickStep;
             float dy = recoilYawQueue * kickStep;
@@ -166,7 +185,6 @@ public final class TaczState {
             }
         }
 
-        // Smooth decay for 3D gun kickback, crosshair bloom, hitmarker, inspect
         gunKickback *= (float) Math.exp(-18.0f * dt);
         if (gunKickback < 0.002f) gunKickback = 0.0f;
 
@@ -176,6 +194,14 @@ public final class TaczState {
         if (hitTimer > 0.0f) {
             hitTimer = Math.max(0.0f, hitTimer - dt);
             if (hitTimer == 0.0f) hitType = 0;
+        }
+
+        if (boltCycling) {
+            boltProgress += dt / 0.55f;
+            if (boltProgress >= 1.0f) {
+                boltCycling = false;
+                boltProgress = 0.0f;
+            }
         }
 
         if (inspecting) {

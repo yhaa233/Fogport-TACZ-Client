@@ -37,23 +37,31 @@ public final class FogTaczClient implements ClientModInitializer {
     public void onInitializeClient() {
         PayloadTypeRegistry.serverboundPlay().register(FogPayloads.KeyPayload.TYPE, FogPayloads.KeyPayload.CODEC);
         PayloadTypeRegistry.clientboundPlay().register(FogPayloads.HudPayload.TYPE, FogPayloads.HudPayload.CODEC);
+        PayloadTypeRegistry.clientboundPlay().register(FogPayloads.RefitPayload.TYPE, FogPayloads.RefitPayload.CODEC);
+        PayloadTypeRegistry.serverboundPlay().register(FogPayloads.RefitActionPayload.TYPE, FogPayloads.RefitActionPayload.CODEC);
 
         ClientPlayNetworking.registerGlobalReceiver(FogPayloads.HudPayload.TYPE, (payload, ctx) -> {
             ctx.client().execute(() -> TaczState.applyHud(payload));
         });
 
-        keyReload = KeyMappingHelper.registerKeyMapping(
-            new KeyMapping("key.fogclient.reload", GLFW.GLFW_KEY_R, CATEGORY));
-        keyZoom = KeyMappingHelper.registerKeyMapping(
-            new KeyMapping("key.fogclient.zoom", GLFW.GLFW_KEY_N, CATEGORY));
-        keyFireMode = KeyMappingHelper.registerKeyMapping(
-            new KeyMapping("key.fogclient.fire_mode", GLFW.GLFW_KEY_B, CATEGORY));
-        keyRefit = KeyMappingHelper.registerKeyMapping(
-            new KeyMapping("key.fogclient.refit", GLFW.GLFW_KEY_Z, CATEGORY));
-        keyInspect = KeyMappingHelper.registerKeyMapping(
-            new KeyMapping("key.fogclient.inspect", GLFW.GLFW_KEY_V, CATEGORY));
-        keyAdsMode = KeyMappingHelper.registerKeyMapping(
-            new KeyMapping("key.fogclient.ads_mode", GLFW.GLFW_KEY_H, CATEGORY));
+        ClientPlayNetworking.registerGlobalReceiver(FogPayloads.RefitPayload.TYPE, (payload, ctx) -> {
+            ctx.client().execute(() -> {
+                TaczState.latestRefit = payload;
+                Minecraft mc = ctx.client();
+                if (mc.gui.screen() instanceof TaczRefitScreen refit) {
+                    refit.updateData(payload);
+                } else {
+                    mc.setScreenAndShow(new TaczRefitScreen(payload));
+                }
+            });
+        });
+
+        keyReload = KeyMappingHelper.registerKeyMapping(new KeyMapping("key.fogclient.reload", GLFW.GLFW_KEY_R, CATEGORY));
+        keyZoom = KeyMappingHelper.registerKeyMapping(new KeyMapping("key.fogclient.zoom", GLFW.GLFW_KEY_N, CATEGORY));
+        keyFireMode = KeyMappingHelper.registerKeyMapping(new KeyMapping("key.fogclient.fire_mode", GLFW.GLFW_KEY_B, CATEGORY));
+        keyRefit = KeyMappingHelper.registerKeyMapping(new KeyMapping("key.fogclient.refit", GLFW.GLFW_KEY_Z, CATEGORY));
+        keyInspect = KeyMappingHelper.registerKeyMapping(new KeyMapping("key.fogclient.inspect", GLFW.GLFW_KEY_V, CATEGORY));
+        keyAdsMode = KeyMappingHelper.registerKeyMapping(new KeyMapping("key.fogclient.ads_mode", GLFW.GLFW_KEY_H, CATEGORY));
 
         HudElementRegistry.addLast(Identifier.parse("fogport_tacz_client:tacz_hud"), TaczHudRenderer::render);
 
@@ -79,15 +87,16 @@ public final class FogTaczClient implements ClientModInitializer {
             return;
         }
 
-        // Perform automatic handshake once connected to a Fogport server
         if (!TaczState.handshakeSent) {
             TaczState.handshakeSent = true;
             sendKey(FogPayloads.KEY_HELLO);
         }
 
+        // Tick client-side 3D Laser Sight beam & dot
+        TaczEffects.tickLaser(mc);
+
         boolean inGameplay = mc.gui.screen() == null;
 
-        // Handle TACZ native keybinds
         while (keyReload.consumeClick()) {
             if (inGameplay) sendKey(FogPayloads.KEY_RELOAD);
         }
@@ -112,7 +121,6 @@ public final class FogTaczClient implements ClientModInitializer {
             }
         }
 
-        // True Hold-Left-Click Continuous Full-Auto Spray (instant stop on release!)
         boolean canAuto = inGameplay && TaczState.holdingGun && TaczState.fireMode == 0 && !TaczState.reloading;
         boolean leftDown = canAuto && mc.mouseHandler.isLeftPressed();
         if (leftDown && !wasHoldingLeft) {
@@ -123,7 +131,6 @@ public final class FogTaczClient implements ClientModInitializer {
             sendKey(FogPayloads.KEY_HOLD_FIRE_OFF);
         }
 
-        // Optional Hold-Right-Click ADS mode (toggleable via H key)
         if (TaczState.holdAdsMode) {
             boolean canAds = inGameplay && TaczState.holdingGun && !TaczState.reloading;
             boolean rightDown = canAds && mc.mouseHandler.isRightPressed();
