@@ -122,4 +122,13 @@ public final class FogPayloads {
         );
         @Override public Type<? extends CustomPacketPayload> type() { return TYPE; }
     }
+
+    public record DmgDirPayload(float relAngleDeg, float intensity) implements CustomPacketPayload {
+        public static final Type<DmgDirPayload> TYPE = new Type<>(Identifier.parse("fog:dmg_dir"));
+        public static final StreamCodec<FriendlyByteBuf, DmgDirPayload> CODEC = StreamCodec.of(
+            (buf, v) -> { buf.writeFloat(v.relAngleDeg); buf.writeFloat(v.intensity); },
+            buf -> new DmgDirPayload(buf.readFloat(), buf.readFloat())
+        );
+        @Override public Type<? extends CustomPacketPayload> type() { return TYPE; }
+    }
 }

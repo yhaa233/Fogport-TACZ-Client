@@ -43,6 +43,11 @@ public final class TaczState {
     public static byte hitType = 0;
     public static float hitTimer = 0.0f;
 
+    // Directional incoming damage indicator (relAngleDeg: 0=front, +90=right, -90=left, 180=behind)
+    public static float dmgAngleDeg = 0.0f;
+    public static float dmgTimer = 0.0f;
+    public static float dmgIntensity = 0.0f;
+
     public static float inspectProgress = 0.0f;
     public static boolean inspecting = false;
 
@@ -73,6 +78,9 @@ public final class TaczState {
         boltCycling = false;
         hitType = 0;
         hitTimer = 0.0f;
+        dmgAngleDeg = 0.0f;
+        dmgTimer = 0.0f;
+        dmgIntensity = 0.0f;
         inspecting = false;
         inspectProgress = 0.0f;
         latestRefit = null;
@@ -194,6 +202,10 @@ public final class TaczState {
         if (hitTimer > 0.0f) {
             hitTimer = Math.max(0.0f, hitTimer - dt);
             if (hitTimer == 0.0f) hitType = 0;
+        }
+
+        if (dmgTimer > 0.0f) {
+            dmgTimer = Math.max(0.0f, dmgTimer - dt);
         }
 
         if (boltCycling) {

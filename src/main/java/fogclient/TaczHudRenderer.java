@@ -19,6 +19,37 @@ public final class TaczHudRenderer {
         int cy = h / 2;
         Font font = mc.font;
 
+        // 0. Directional Incoming Damage Indicator Arc (AAA FPS crimson chevron around crosshair)
+        if (TaczState.dmgTimer > 0.0f) {
+            float fade = Math.min(1.0f, TaczState.dmgTimer / 1.15f) * TaczState.dmgIntensity;
+            int alpha = Math.min(235, Math.max(12, Math.round(fade * 235)));
+            int arcCol = (alpha << 24) | 0xFF2233;
+            int coreCol = (Math.min(255, alpha + 20) << 24) | 0xFF8899;
+            // relAngleDeg: 0 = top (front), +90 = right, -90 = left, 180 = bottom (behind)
+            double centerRad = Math.toRadians(TaczState.dmgAngleDeg - 90.0);
+            int radius = 34;
+            for (int deg = -20; deg <= 20; deg += 2) {
+                double a = centerRad + Math.toRadians(deg);
+                int thick = Math.abs(deg) <= 6 ? 3 : Math.abs(deg) <= 13 ? 2 : 1;
+                double cos = Math.cos(a), sin = Math.sin(a);
+                for (int r = radius - thick; r <= radius + thick; r++) {
+                    int px = cx + (int) Math.round(cos * r);
+                    int py = cy + (int) Math.round(sin * r);
+                    gfx.fill(px, py, px + 2, py + 2, Math.abs(deg) <= 5 && r == radius ? coreCol : arcCol);
+                }
+            }
+            // Subtle directional screen-edge crimson flash
+            int edgeAlpha = Math.min(90, Math.round(fade * 90));
+            if (edgeAlpha > 6) {
+                int edgeCol = (edgeAlpha << 24) | 0xCC1020;
+                float ang = TaczState.dmgAngleDeg;
+                if (ang > 25 && ang < 155) gfx.fill(w - 10, 0, w, h, edgeCol);
+                else if (ang < -25 && ang > -155) gfx.fill(0, 0, 10, h, edgeCol);
+                if (Math.abs(ang) < 65) gfx.fill(0, 0, w, 8, edgeCol);
+                else if (Math.abs(ang) > 115) gfx.fill(0, h - 8, w, h, edgeCol);
+            }
+        }
+
         // 1. TACZ Hitmarker (crisp X for hit / crimson double-X for headshot / gold-red for kill)
         if (TaczState.hitTimer > 0.0f && TaczState.hitType > 0) {
             int alpha = Math.min(255, (int) (Math.min(1.0f, TaczState.hitTimer / 0.14f) * 255));

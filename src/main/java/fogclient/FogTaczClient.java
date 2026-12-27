@@ -39,6 +39,16 @@ public final class FogTaczClient implements ClientModInitializer {
         PayloadTypeRegistry.clientboundPlay().register(FogPayloads.HudPayload.TYPE, FogPayloads.HudPayload.CODEC);
         PayloadTypeRegistry.clientboundPlay().register(FogPayloads.RefitPayload.TYPE, FogPayloads.RefitPayload.CODEC);
         PayloadTypeRegistry.serverboundPlay().register(FogPayloads.RefitActionPayload.TYPE, FogPayloads.RefitActionPayload.CODEC);
+        PayloadTypeRegistry.clientboundPlay().register(FogPayloads.DmgDirPayload.TYPE, FogPayloads.DmgDirPayload.CODEC);
+
+        ClientPlayNetworking.registerGlobalReceiver(FogPayloads.DmgDirPayload.TYPE, (payload, ctx) -> {
+            ctx.client().execute(() -> {
+                TaczState.active = true;
+                TaczState.dmgAngleDeg = payload.relAngleDeg();
+                TaczState.dmgIntensity = Math.max(0.25f, Math.min(1.0f, payload.intensity()));
+                TaczState.dmgTimer = 1.65f;
+            });
+        });
 
         ClientPlayNetworking.registerGlobalReceiver(FogPayloads.HudPayload.TYPE, (payload, ctx) -> {
             ctx.client().execute(() -> TaczState.applyHud(payload));
