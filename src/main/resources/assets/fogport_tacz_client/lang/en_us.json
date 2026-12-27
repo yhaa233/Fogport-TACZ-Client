@@ -1,0 +1,9 @@
+{
+  "key.category.fogport_tacz_client.keys": "Fogport · TACZ Tactical",
+  "key.fogclient.reload": "Reload Weapon",
+  "key.fogclient.zoom": "Cycle Scope Focal Zoom",
+  "key.fogclient.fire_mode": "Switch Fire Mode",
+  "key.fogclient.refit": "Open 6-Slot Gunsmith Refit",
+  "key.fogclient.inspect": "3D Weapon Inspect",
+  "key.fogclient.ads_mode": "Toggle Hold / Click ADS"
+}

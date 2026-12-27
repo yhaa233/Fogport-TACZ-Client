@@ -1,0 +1,9 @@
+{
+  "key.category.fogport_tacz_client.keys": "雾港封锁 · 永恒工坊 TACZ",
+  "key.fogclient.reload": "换弹 (Reload)",
+  "key.fogclient.zoom": "切换倍镜焦段 (Variable Zoom)",
+  "key.fogclient.fire_mode": "切换开火模式 (Fire Mode)",
+  "key.fogclient.refit": "打开 6 槽位配件改装台 (Refit)",
+  "key.fogclient.inspect": "3D 战术检视枪械 (Inspect)",
+  "key.fogclient.ads_mode": "切换 按住/点按 开镜模式 (ADS Mode)"
+}

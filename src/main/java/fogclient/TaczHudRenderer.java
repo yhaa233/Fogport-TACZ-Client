@@ -1,0 +1,125 @@
+package fogclient;
+
+import net.minecraft.client.DeltaTracker;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.Font;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+
+public final class TaczHudRenderer {
+    private static final String[] MODE_LABELS = {"全自动", "三连发", "半自动", "单发"};
+    private static final int[] MODE_COLORS = {0xFFFF5E5E, 0xFFFFC845, 0xFF4BE38A, 0xFF54D8FF};
+
+    public static void render(GuiGraphicsExtractor gfx, DeltaTracker delta) {
+        Minecraft mc = Minecraft.getInstance();
+        if (!TaczState.active || mc.player == null || mc.gui.screen() != null) return;
+
+        int w = gfx.guiWidth();
+        int h = gfx.guiHeight();
+        int cx = w / 2;
+        int cy = h / 2;
+        Font font = mc.font;
+
+        // 1. TACZ Hitmarker (crisp X for hit / crimson double-X for headshot / gold-red for kill)
+        if (TaczState.hitTimer > 0.0f && TaczState.hitType > 0) {
+            int alpha = Math.min(255, (int) (Math.min(1.0f, TaczState.hitTimer / 0.14f) * 255));
+            int col = TaczState.hitType == 3
+                ? ((alpha << 24) | 0xFF3344)
+                : TaczState.hitType == 2
+                    ? ((alpha << 24) | 0xFF3848)
+                    : ((alpha << 24) | 0xFFFFFF);
+            int span = TaczState.hitType >= 2 ? 7 : 5;
+            for (int d = 3; d <= span; d++) {
+                gfx.fill(cx - d, cy - d, cx - d + 1, cy - d + 1, col);
+                gfx.fill(cx + d, cy - d, cx + d + 1, cy - d + 1, col);
+                gfx.fill(cx - d, cy + d, cx - d + 1, cy + d + 1, col);
+                gfx.fill(cx + d, cy + d, cx + d + 1, cy + d + 1, col);
+            }
+            if (TaczState.hitType >= 2) {
+                int ringCol = ((alpha << 24) | (TaczState.hitType == 3 ? 0xFFD24D : 0xFF6677));
+                for (int d = 8; d <= 10; d++) {
+                    gfx.fill(cx - d, cy - d, cx - d + 1, cy - d + 1, ringCol);
+                    gfx.fill(cx + d, cy - d, cx + d + 1, cy - d + 1, ringCol);
+                    gfx.fill(cx - d, cy + d, cx - d + 1, cy + d + 1, ringCol);
+                    gfx.fill(cx + d, cy + d, cx + d + 1, cy + d + 1, ringCol);
+                }
+            }
+        }
+
+        if (!TaczState.holdingGun) return;
+
+        // 2. Dynamic TACZ Hipfire Crosshair (hidden cleanly while aiming down sights!)
+        if (!TaczState.aiming) {
+            double spd = mc.player.getDeltaMovement().horizontalDistance();
+            float moveGap = (float) Math.min(10.0, spd * 28.0) + (mc.player.onGround() ? 0.0f : 5.0f);
+            float laserTight = TaczState.hasLaser ? 0.65f : 1.0f;
+            int gap = Math.max(4, Math.round((5.0f + moveGap + TaczState.crosshairBloom) * laserTight));
+            int len = 5;
+            int col = TaczState.hasLaser ? 0xCC55FF99 : 0xCCE8F7FF;
+            int shadow = 0x70000000;
+
+            // Top, Bottom, Left, Right dynamic bars
+            gfx.fill(cx - 1, cy - gap - len - 1, cx + 1, cy - gap + 1, shadow);
+            gfx.fill(cx, cy - gap - len, cx + 1, cy - gap, col);
+            gfx.fill(cx - 1, cy + gap, cx + 1, cy + gap + len + 1, shadow);
+            gfx.fill(cx, cy + gap, cx + 1, cy + gap + len, col);
+            gfx.fill(cx - gap - len - 1, cy - 1, cx - gap + 1, cy + 1, shadow);
+            gfx.fill(cx - gap - len, cy, cx - gap, cy + 1, col);
+            gfx.fill(cx + gap, cy - 1, cx + gap + len + 1, cy + 1, shadow);
+            gfx.fill(cx + gap, cy, cx + gap + len, cy + 1, col);
+        }
+
+        // 3. Center Reload Progress Bar (60fps smooth fill below crosshair)
+        if (TaczState.reloading) {
+            int bw = 64;
+            int bh = 4;
+            int bx = cx - bw / 2;
+            int by = cy + 18;
+            gfx.fill(bx - 1, by - 1, bx + bw + 1, by + bh + 1, 0xB8090E16);
+            int fillW = Math.max(1, Math.min(bw, Math.round(bw * TaczState.reloadProgress)));
+            gfx.fill(bx, by, bx + fillW, by + bh, 0xFF4BE8FF);
+            gfx.centeredText(font, "装填中 " + Math.round(TaczState.reloadProgress * 100) + "%", cx, by + 7, 0xFFE5F6FF);
+        }
+
+        // 4. Bottom-Right TACZ Weapon & Fire-Control Card
+        int cardW = 148;
+        int cardH = 52;
+        int x0 = w - cardW - 10;
+        int y0 = h - cardH - 10;
+
+        // Dark tactical glass panel + left cyan accent stripe
+        gfx.fill(x0, y0, x0 + cardW, y0 + cardH, 0xA80C121D);
+        gfx.fill(x0, y0, x0 + 2, y0 + cardH, 0xFF3BD8FF);
+        gfx.fill(x0, y0, x0 + cardW, y0 + 1, 0x443BD8FF);
+
+        // Line 1: Weapon Name + Suppressor/Laser tags
+        String title = TaczState.gunName;
+        if (TaczState.suppressed) title += " §7[消音]";
+        if (TaczState.hasLaser) title += " §a[激光]";
+        gfx.text(font, title, x0 + 7, y0 + 5, 0xFFEBF6FF, true);
+
+        // Line 2: Big Ammo Readout + Fire Mode & Zoom Stage
+        float ratio = TaczState.maxMag > 0 ? (float) TaczState.mag / TaczState.maxMag : 1.0f;
+        int ammoCol = TaczState.mag == 0 ? 0xFFFF4040 : ratio <= 0.25f ? 0xFFFF7A45 : 0xFFFFFFFF;
+        String ammoTxt = TaczState.mag + " / " + TaczState.reserve;
+        gfx.text(font, ammoTxt, x0 + 7, y0 + 18, ammoCol, true);
+        gfx.text(font, TaczState.ammoName, x0 + 7 + font.width(ammoTxt) + 5, y0 + 18, 0xFF9AAEC2, true);
+
+        int fm = Math.max(0, Math.min(MODE_LABELS.length - 1, TaczState.fireMode));
+        String modeStr = "[" + MODE_LABELS[fm] + "]";
+        gfx.text(font, modeStr, x0 + 7, y0 + 30, MODE_COLORS[fm], true);
+
+        String zoomStr = TaczState.zoomLabel + (TaczState.zoomStages > 1 ? " [N]" : "");
+        int zCol = TaczState.aiming ? 0xFF55F2FF : 0xFFB0C8DC;
+        gfx.text(font, zoomStr, x0 + cardW - font.width(zoomStr) - 6, y0 + 30, zCol, true);
+
+        // Line 3: Compact TACZ Keybind Strip
+        String adsMode = TaczState.holdAdsMode ? "按住镜" : "点按镜";
+        String keys = "R换弹 B火控 Z改装 V检视 H" + adsMode;
+        gfx.text(font, keys, x0 + 7, y0 + 41, 0xFF7D93A8, false);
+
+        // Low ammo prompt near center
+        if (TaczState.mag == 0 && !TaczState.reloading) {
+            gfx.centeredText(font, "§c弹匣已空 · 按 [R] 换弹", cx, cy + 16, 0xFFFF5555);
+        }
+    }
+}
