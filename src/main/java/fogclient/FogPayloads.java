@@ -1,5 +1,7 @@
 package fogclient;
 
+import java.util.ArrayList;
+import java.util.List;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
@@ -137,6 +139,135 @@ public final class FogPayloads {
         public static final StreamCodec<FriendlyByteBuf, VitalsPayload> CODEC = StreamCodec.of(
             (buf, v) -> { buf.writeVarInt(v.hp); buf.writeVarInt(v.maxHp); buf.writeVarInt(v.shield); buf.writeVarInt(v.armorPct); },
             buf -> new VitalsPayload(buf.readVarInt(), buf.readVarInt(), buf.readVarInt(), buf.readVarInt())
+        );
+        @Override public Type<? extends CustomPacketPayload> type() { return TYPE; }
+    }
+
+    public record MapInitPayload(
+        int mapId,
+        int fingerprint,
+        int ox,
+        int oz,
+        int span,
+        boolean isTeam,
+        String mapName,
+        String mapTag,
+        int gridSize,
+        byte[] paletteZlib
+    ) implements CustomPacketPayload {
+        public static final Type<MapInitPayload> TYPE = new Type<>(Identifier.parse("fog:map_init"));
+        public static final StreamCodec<FriendlyByteBuf, MapInitPayload> CODEC = StreamCodec.of(
+            (buf, v) -> {
+                buf.writeVarInt(v.mapId);
+                buf.writeInt(v.fingerprint);
+                buf.writeVarInt(v.ox);
+                buf.writeVarInt(v.oz);
+                buf.writeVarInt(v.span);
+                buf.writeBoolean(v.isTeam);
+                buf.writeUtf(v.mapName, 48);
+                buf.writeUtf(v.mapTag, 16);
+                buf.writeVarInt(v.gridSize);
+                buf.writeByteArray(v.paletteZlib);
+            },
+            buf -> new MapInitPayload(
+                buf.readVarInt(),
+                buf.readInt(),
+                buf.readVarInt(),
+                buf.readVarInt(),
+                buf.readVarInt(),
+                buf.readBoolean(),
+                buf.readUtf(48),
+                buf.readUtf(16),
+                buf.readVarInt(),
+                buf.readByteArray(65536)
+            )
+        );
+        @Override public Type<? extends CustomPacketPayload> type() { return TYPE; }
+    }
+
+    public record MateInfo(float x, float z, float yaw, byte team, String name) {}
+    public record DropInfo(float x, float z) {}
+    public record PingInfo(float x, float z, short ageTicks, byte flags) {}
+
+    public record MapStatePayload(
+        int fingerprint,
+        byte phase,
+        boolean moving,
+        boolean last,
+        int leftSec,
+        float curX,
+        float curZ,
+        float curR,
+        float nextX,
+        float nextZ,
+        float nextR,
+        byte selfTeam,
+        List<MateInfo> mates,
+        List<DropInfo> drops,
+        List<PingInfo> pings
+    ) implements CustomPacketPayload {
+        public static final Type<MapStatePayload> TYPE = new Type<>(Identifier.parse("fog:map_state"));
+        public static final StreamCodec<FriendlyByteBuf, MapStatePayload> CODEC = StreamCodec.of(
+            (buf, v) -> {
+                buf.writeInt(v.fingerprint);
+                buf.writeByte(v.phase);
+                buf.writeBoolean(v.moving);
+                buf.writeBoolean(v.last);
+                buf.writeVarInt(v.leftSec);
+                buf.writeFloat(v.curX);
+                buf.writeFloat(v.curZ);
+                buf.writeFloat(v.curR);
+                buf.writeFloat(v.nextX);
+                buf.writeFloat(v.nextZ);
+                buf.writeFloat(v.nextR);
+                buf.writeByte(v.selfTeam);
+                int mc = Math.min(32, v.mates.size());
+                buf.writeByte(mc);
+                for (int i = 0; i < mc; i++) {
+                    MateInfo m = v.mates.get(i);
+                    buf.writeFloat(m.x); buf.writeFloat(m.z); buf.writeFloat(m.yaw);
+                    buf.writeByte(m.team); buf.writeUtf(m.name, 24);
+                }
+                int dc = Math.min(16, v.drops.size());
+                buf.writeByte(dc);
+                for (int i = 0; i < dc; i++) {
+                    DropInfo d = v.drops.get(i);
+                    buf.writeFloat(d.x); buf.writeFloat(d.z);
+                }
+                int pc = Math.min(64, v.pings.size());
+                buf.writeByte(pc);
+                for (int i = 0; i < pc; i++) {
+                    PingInfo g = v.pings.get(i);
+                    buf.writeFloat(g.x); buf.writeFloat(g.z);
+                    buf.writeShort(g.ageTicks); buf.writeByte(g.flags);
+                }
+            },
+            buf -> {
+                int fp = buf.readInt();
+                byte ph = buf.readByte();
+                boolean mv = buf.readBoolean();
+                boolean ls = buf.readBoolean();
+                int sec = buf.readVarInt();
+                float cx = buf.readFloat(), cz = buf.readFloat(), cr = buf.readFloat();
+                float nx = buf.readFloat(), nz = buf.readFloat(), nr = buf.readFloat();
+                byte st = buf.readByte();
+                int mc = buf.readUnsignedByte();
+                List<MateInfo> mates = new ArrayList<>(mc);
+                for (int i = 0; i < mc; i++) {
+                    mates.add(new MateInfo(buf.readFloat(), buf.readFloat(), buf.readFloat(), buf.readByte(), buf.readUtf(24)));
+                }
+                int dc = buf.readUnsignedByte();
+                List<DropInfo> drops = new ArrayList<>(dc);
+                for (int i = 0; i < dc; i++) {
+                    drops.add(new DropInfo(buf.readFloat(), buf.readFloat()));
+                }
+                int pc = buf.readUnsignedByte();
+                List<PingInfo> pings = new ArrayList<>(pc);
+                for (int i = 0; i < pc; i++) {
+                    pings.add(new PingInfo(buf.readFloat(), buf.readFloat(), buf.readShort(), buf.readByte()));
+                }
+                return new MapStatePayload(fp, ph, mv, ls, sec, cx, cz, cr, nx, nz, nr, st, mates, drops, pings);
+            }
         );
         @Override public Type<? extends CustomPacketPayload> type() { return TYPE; }
     }

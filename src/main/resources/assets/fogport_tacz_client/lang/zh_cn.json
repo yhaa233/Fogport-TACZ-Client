@@ -5,5 +5,6 @@
   "key.fogclient.fire_mode": "切换开火模式 (Fire Mode)",
   "key.fogclient.refit": "打开 6 槽位配件改装台 (Refit)",
   "key.fogclient.inspect": "3D 战术检视枪械 (Inspect)",
-  "key.fogclient.ads_mode": "切换 按住/点按 开镜模式 (ADS Mode)"
+  "key.fogclient.ads_mode": "切换 按住/点按 开镜模式 (ADS Mode)",
+  "key.fogclient.world_map": "打开战术大地图 (World Map)"
 }

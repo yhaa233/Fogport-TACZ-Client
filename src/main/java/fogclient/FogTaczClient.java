@@ -24,6 +24,7 @@ public final class FogTaczClient implements ClientModInitializer {
     private static KeyMapping keyRefit;
     private static KeyMapping keyInspect;
     private static KeyMapping keyAdsMode;
+    private static KeyMapping keyWorldMap;
 
     private static boolean wasHoldingLeft = false;
     private static boolean wasHoldingRight = false;
@@ -42,6 +43,16 @@ public final class FogTaczClient implements ClientModInitializer {
         PayloadTypeRegistry.serverboundPlay().register(FogPayloads.RefitActionPayload.TYPE, FogPayloads.RefitActionPayload.CODEC);
         PayloadTypeRegistry.clientboundPlay().register(FogPayloads.DmgDirPayload.TYPE, FogPayloads.DmgDirPayload.CODEC);
         PayloadTypeRegistry.clientboundPlay().register(FogPayloads.VitalsPayload.TYPE, FogPayloads.VitalsPayload.CODEC);
+        PayloadTypeRegistry.clientboundPlay().register(FogPayloads.MapInitPayload.TYPE, FogPayloads.MapInitPayload.CODEC);
+        PayloadTypeRegistry.clientboundPlay().register(FogPayloads.MapStatePayload.TYPE, FogPayloads.MapStatePayload.CODEC);
+
+        ClientPlayNetworking.registerGlobalReceiver(FogPayloads.MapInitPayload.TYPE, (payload, ctx) -> {
+            ctx.client().execute(() -> TaczMapData.applyInit(payload));
+        });
+
+        ClientPlayNetworking.registerGlobalReceiver(FogPayloads.MapStatePayload.TYPE, (payload, ctx) -> {
+            ctx.client().execute(() -> TaczMapData.applyState(payload));
+        });
 
         ClientPlayNetworking.registerGlobalReceiver(FogPayloads.DmgDirPayload.TYPE, (payload, ctx) -> {
             ctx.client().execute(() -> {
@@ -84,8 +95,10 @@ public final class FogTaczClient implements ClientModInitializer {
         keyRefit = KeyMappingHelper.registerKeyMapping(new KeyMapping("key.fogclient.refit", InputConstants.KEY_Z, CATEGORY));
         keyInspect = KeyMappingHelper.registerKeyMapping(new KeyMapping("key.fogclient.inspect", InputConstants.KEY_V, CATEGORY));
         keyAdsMode = KeyMappingHelper.registerKeyMapping(new KeyMapping("key.fogclient.ads_mode", InputConstants.KEY_H, CATEGORY));
+        keyWorldMap = KeyMappingHelper.registerKeyMapping(new KeyMapping("key.fogclient.world_map", InputConstants.KEY_M, CATEGORY));
 
         HudElementRegistry.addLast(Identifier.parse("fogport_tacz_client:tacz_hud"), TaczHudRenderer::render);
+        HudElementRegistry.addLast(Identifier.parse("fogport_tacz_client:minimap"), TaczMinimapRenderer::render);
         HudElementRegistry.replaceElement(VanillaHudElements.HEALTH_BAR, orig -> (gfx, delta) -> {
             if (TaczState.active) {
                 TaczHudRenderer.renderHealthBar(gfx);
@@ -102,12 +115,14 @@ public final class FogTaczClient implements ClientModInitializer {
 
         ClientPlayConnectionEvents.JOIN.register((handler, sender, client) -> {
             TaczState.reset();
+            TaczMapData.resetSession();
             wasHoldingLeft = false;
             wasHoldingRight = false;
         });
 
         ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> {
             TaczState.reset();
+            TaczMapData.resetSession();
             wasHoldingLeft = false;
             wasHoldingRight = false;
         });
@@ -127,10 +142,19 @@ public final class FogTaczClient implements ClientModInitializer {
             sendKey(FogPayloads.KEY_HELLO);
         }
 
-        // Tick client-side 3D Laser Sight beam & dot
+        // Tick client-side 3D Laser Sight beam & dot + Xaero-style chunk terrain sampler
         TaczEffects.tickLaser(mc);
+        TaczMapData.tickChunkScan(mc);
 
         boolean inGameplay = mc.gui.screen() == null;
+
+        while (keyWorldMap.consumeClick()) {
+            if (inGameplay && TaczState.active && TaczMapData.hasMap()) {
+                mc.gui.setScreen(new TaczWorldMapScreen());
+            } else if (mc.gui.screen() instanceof TaczWorldMapScreen) {
+                mc.gui.setScreen(null);
+            }
+        }
 
         while (keyReload.consumeClick()) {
             if (inGameplay) sendKey(FogPayloads.KEY_RELOAD);

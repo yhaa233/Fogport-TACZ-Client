@@ -5,5 +5,6 @@
   "key.fogclient.fire_mode": "Switch Fire Mode",
   "key.fogclient.refit": "Open 6-Slot Gunsmith Refit",
   "key.fogclient.inspect": "3D Weapon Inspect",
-  "key.fogclient.ads_mode": "Toggle Hold / Click ADS"
+  "key.fogclient.ads_mode": "Toggle Hold / Click ADS",
+  "key.fogclient.world_map": "Open Tactical World Map"
 }
