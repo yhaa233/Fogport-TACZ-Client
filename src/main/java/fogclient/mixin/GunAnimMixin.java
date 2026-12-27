@@ -25,8 +25,8 @@ public abstract class GunAnimMixin {
     private void fogclient$taczGunAnim(PoseStack pose, HumanoidArm arm, float equipProgress, CallbackInfo ci) {
         if (!TaczState.active || !TaczState.holdingGun) return;
 
-        // 1. Tactical Sprint Pose (diagonally across chest like TACZ/CoD)
-        if (TaczState.sprintBlend > 0.005f) {
+        // 1. Tactical Sprint Pose (only when hipfiring, never while ADS)
+        if (!TaczState.aiming && TaczState.sprintBlend > 0.005f) {
             float s = TaczState.sprintBlend;
             pose.translate(-0.14f * s, -0.06f * s, 0.04f * s);
             pose.rotateDegrees(Axis.YP, 36.0f * s);
@@ -34,14 +34,9 @@ public abstract class GunAnimMixin {
             pose.rotateDegrees(Axis.ZP, 18.0f * s);
         }
 
-        // 2. 3D Firing kickback blowback
-        if (TaczState.gunKickback > 0.002f) {
-            float k = TaczState.gunKickback;
-            pose.translate(0.0f, k * 0.018f, k * 0.088f);
-            pose.rotateDegrees(Axis.XP, k * 4.8f);
-        }
+        // Firing recoil is pure camera/view shake (in TaczState.stepFrame) — keep gun model steady in ADS!
 
-        // 3. Bolt-Action Sniper Cycle Animation
+        // 2. Bolt-Action Sniper Cycle Animation (only when hipfiring so scope stays steady)
         if (TaczState.boltCycling && !TaczState.aiming) {
             float b = (float) Math.sin(Math.min(1.0f, TaczState.boltProgress) * Math.PI);
             pose.translate(-0.04f * b, -0.03f * b, 0.07f * b);
