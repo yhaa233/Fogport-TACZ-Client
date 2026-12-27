@@ -44,7 +44,7 @@ with tempfile.TemporaryDirectory() as tmpdir:
     cmd = [jdk_javac, "--release", "25", "-proc:none", "-encoding", "UTF-8", "-cp", cp, "-d", str(classes)] + java_files
     subprocess.run(cmd, check=True)
 
-    jar_path = dist / "fogport-tacz-client-2.0.0+mc26.3.jar"
+    jar_path = dist / "fogport-tacz-client-2.0.1+mc26.3.jar"
     with zipfile.ZipFile(jar_path, "w", zipfile.ZIP_DEFLATED) as z:
         for p in sorted(classes.rglob("*.class")):
             z.write(p, p.relative_to(classes))

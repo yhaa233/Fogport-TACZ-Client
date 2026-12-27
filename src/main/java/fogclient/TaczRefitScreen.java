@@ -1,5 +1,6 @@
 package fogclient;
 
+import com.mojang.blaze3d.platform.InputConstants;
 import java.util.*;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.minecraft.client.Minecraft;
@@ -8,13 +9,14 @@ import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonEvent;
+import net.minecraft.client.resources.sounds.SimpleSoundInstance;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
+import net.minecraft.sounds.SoundEvents;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.component.CustomModelData;
-import org.lwjgl.glfw.GLFW;
 
 /**
  * TACZ-inspired standalone 3D Gunsmith Refit Screen (opens on Z key).
@@ -356,9 +358,10 @@ public final class TaczRefitScreen extends Screen {
 
     @Override
     public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
-        if (event.button() == 0) {
+        if (event.button() == InputConstants.MOUSE_BUTTON_LEFT) {
             for (Rect r : buttons) {
                 if (r.contains(event.x(), event.y())) {
+                    Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.UI_BUTTON_CLICK, 1.0f));
                     r.onClick.run();
                     return true;
                 }
@@ -369,7 +372,7 @@ public final class TaczRefitScreen extends Screen {
 
     @Override
     public boolean keyPressed(KeyEvent event) {
-        if (event.key() == GLFW.GLFW_KEY_Z || event.key() == GLFW.GLFW_KEY_ESCAPE || event.key() == GLFW.GLFW_KEY_E) {
+        if (event.isEscape() || event.key() == InputConstants.KEY_Z || event.key() == InputConstants.KEY_E) {
             this.onClose();
             return true;
         }

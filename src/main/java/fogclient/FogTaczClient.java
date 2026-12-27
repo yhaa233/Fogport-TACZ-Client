@@ -1,5 +1,6 @@
 package fogclient;
 
+import com.mojang.blaze3d.platform.InputConstants;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper;
@@ -11,7 +12,6 @@ import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
-import org.lwjgl.glfw.GLFW;
 
 public final class FogTaczClient implements ClientModInitializer {
     private static final KeyMapping.Category CATEGORY =
@@ -51,17 +51,17 @@ public final class FogTaczClient implements ClientModInitializer {
                 if (mc.gui.screen() instanceof TaczRefitScreen refit) {
                     refit.updateData(payload);
                 } else {
-                    mc.setScreenAndShow(new TaczRefitScreen(payload));
+                    mc.gui.setScreen(new TaczRefitScreen(payload));
                 }
             });
         });
 
-        keyReload = KeyMappingHelper.registerKeyMapping(new KeyMapping("key.fogclient.reload", GLFW.GLFW_KEY_R, CATEGORY));
-        keyZoom = KeyMappingHelper.registerKeyMapping(new KeyMapping("key.fogclient.zoom", GLFW.GLFW_KEY_N, CATEGORY));
-        keyFireMode = KeyMappingHelper.registerKeyMapping(new KeyMapping("key.fogclient.fire_mode", GLFW.GLFW_KEY_B, CATEGORY));
-        keyRefit = KeyMappingHelper.registerKeyMapping(new KeyMapping("key.fogclient.refit", GLFW.GLFW_KEY_Z, CATEGORY));
-        keyInspect = KeyMappingHelper.registerKeyMapping(new KeyMapping("key.fogclient.inspect", GLFW.GLFW_KEY_V, CATEGORY));
-        keyAdsMode = KeyMappingHelper.registerKeyMapping(new KeyMapping("key.fogclient.ads_mode", GLFW.GLFW_KEY_H, CATEGORY));
+        keyReload = KeyMappingHelper.registerKeyMapping(new KeyMapping("key.fogclient.reload", InputConstants.KEY_R, CATEGORY));
+        keyZoom = KeyMappingHelper.registerKeyMapping(new KeyMapping("key.fogclient.zoom", InputConstants.KEY_N, CATEGORY));
+        keyFireMode = KeyMappingHelper.registerKeyMapping(new KeyMapping("key.fogclient.fire_mode", InputConstants.KEY_B, CATEGORY));
+        keyRefit = KeyMappingHelper.registerKeyMapping(new KeyMapping("key.fogclient.refit", InputConstants.KEY_Z, CATEGORY));
+        keyInspect = KeyMappingHelper.registerKeyMapping(new KeyMapping("key.fogclient.inspect", InputConstants.KEY_V, CATEGORY));
+        keyAdsMode = KeyMappingHelper.registerKeyMapping(new KeyMapping("key.fogclient.ads_mode", InputConstants.KEY_H, CATEGORY));
 
         HudElementRegistry.addLast(Identifier.parse("fogport_tacz_client:tacz_hud"), TaczHudRenderer::render);
 
