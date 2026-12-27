@@ -7,6 +7,7 @@ import net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
+import net.fabricmc.fabric.api.client.rendering.v1.hud.VanillaHudElements;
 import net.fabricmc.fabric.api.networking.v1.PayloadTypeRegistry;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
@@ -40,6 +41,7 @@ public final class FogTaczClient implements ClientModInitializer {
         PayloadTypeRegistry.clientboundPlay().register(FogPayloads.RefitPayload.TYPE, FogPayloads.RefitPayload.CODEC);
         PayloadTypeRegistry.serverboundPlay().register(FogPayloads.RefitActionPayload.TYPE, FogPayloads.RefitActionPayload.CODEC);
         PayloadTypeRegistry.clientboundPlay().register(FogPayloads.DmgDirPayload.TYPE, FogPayloads.DmgDirPayload.CODEC);
+        PayloadTypeRegistry.clientboundPlay().register(FogPayloads.VitalsPayload.TYPE, FogPayloads.VitalsPayload.CODEC);
 
         ClientPlayNetworking.registerGlobalReceiver(FogPayloads.DmgDirPayload.TYPE, (payload, ctx) -> {
             ctx.client().execute(() -> {
@@ -47,6 +49,16 @@ public final class FogTaczClient implements ClientModInitializer {
                 TaczState.dmgAngleDeg = payload.relAngleDeg();
                 TaczState.dmgIntensity = Math.max(0.25f, Math.min(1.0f, payload.intensity()));
                 TaczState.dmgTimer = 1.65f;
+            });
+        });
+
+        ClientPlayNetworking.registerGlobalReceiver(FogPayloads.VitalsPayload.TYPE, (payload, ctx) -> {
+            ctx.client().execute(() -> {
+                TaczState.active = true;
+                TaczState.hp = Math.max(0, payload.hp());
+                TaczState.maxHp = Math.max(1, payload.maxHp());
+                TaczState.shield = Math.max(0, payload.shield());
+                TaczState.armorPct = Math.max(0, Math.min(60, payload.armorPct()));
             });
         });
 
@@ -74,6 +86,19 @@ public final class FogTaczClient implements ClientModInitializer {
         keyAdsMode = KeyMappingHelper.registerKeyMapping(new KeyMapping("key.fogclient.ads_mode", InputConstants.KEY_H, CATEGORY));
 
         HudElementRegistry.addLast(Identifier.parse("fogport_tacz_client:tacz_hud"), TaczHudRenderer::render);
+        HudElementRegistry.replaceElement(VanillaHudElements.HEALTH_BAR, orig -> (gfx, delta) -> {
+            if (TaczState.active) {
+                TaczHudRenderer.renderHealthBar(gfx);
+            } else {
+                orig.extractRenderState(gfx, delta);
+            }
+        });
+        HudElementRegistry.replaceElement(VanillaHudElements.ARMOR_BAR, orig -> (gfx, delta) -> {
+            if (!TaczState.active) orig.extractRenderState(gfx, delta);
+        });
+        HudElementRegistry.replaceElement(VanillaHudElements.FOOD_BAR, orig -> (gfx, delta) -> {
+            if (!TaczState.active) orig.extractRenderState(gfx, delta);
+        });
 
         ClientPlayConnectionEvents.JOIN.register((handler, sender, client) -> {
             TaczState.reset();

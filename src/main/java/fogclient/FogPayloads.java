@@ -131,4 +131,13 @@ public final class FogPayloads {
         );
         @Override public Type<? extends CustomPacketPayload> type() { return TYPE; }
     }
+
+    public record VitalsPayload(int hp, int maxHp, int shield, int armorPct) implements CustomPacketPayload {
+        public static final Type<VitalsPayload> TYPE = new Type<>(Identifier.parse("fog:vitals"));
+        public static final StreamCodec<FriendlyByteBuf, VitalsPayload> CODEC = StreamCodec.of(
+            (buf, v) -> { buf.writeVarInt(v.hp); buf.writeVarInt(v.maxHp); buf.writeVarInt(v.shield); buf.writeVarInt(v.armorPct); },
+            buf -> new VitalsPayload(buf.readVarInt(), buf.readVarInt(), buf.readVarInt(), buf.readVarInt())
+        );
+        @Override public Type<? extends CustomPacketPayload> type() { return TYPE; }
+    }
 }

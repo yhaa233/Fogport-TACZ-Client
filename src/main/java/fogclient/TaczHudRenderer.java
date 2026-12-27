@@ -9,6 +9,59 @@ public final class TaczHudRenderer {
     private static final String[] MODE_LABELS = {"全自动", "三连发", "半自动", "单发"};
     private static final int[] MODE_COLORS = {0xFFFF5E5E, 0xFFFFC845, 0xFF4BE38A, 0xFF54D8FF};
 
+    /** Sleek tactical HP + Shield + Armor % bar directly above the hotbar, replacing vanilla hearts. */
+    public static void renderHealthBar(GuiGraphicsExtractor gfx) {
+        Minecraft mc = Minecraft.getInstance();
+        if (!TaczState.active || mc.player == null || mc.player.isSpectator()) return;
+
+        int w = gfx.guiWidth();
+        int h = gfx.guiHeight();
+        int bw = 182;
+        int bh = 12;
+        int bx = w / 2 - bw / 2;
+        int by = h - 38;
+        Font font = mc.font;
+
+        float maxHp = Math.max(1.0f, TaczState.maxHp);
+        float hpFrac = Math.max(0.0f, Math.min(1.0f, TaczState.smoothHp / maxHp));
+        float trailFrac = Math.max(hpFrac, Math.min(1.0f, TaczState.trailHp / maxHp));
+        float shieldFrac = Math.max(0.0f, Math.min(1.0f, TaczState.shield / 50.0f));
+
+        // Dark glass frame & border
+        gfx.fill(bx - 1, by - 1, bx + bw + 1, by + bh + 1, 0xAA2E4660);
+        gfx.fill(bx, by, bx + bw, by + bh, 0xD80A1019);
+
+        // Trailing damage decay bar (orange-gold)
+        int trailW = Math.round(bw * trailFrac);
+        if (trailW > 0) {
+            gfx.fill(bx, by, bx + trailW, by + bh, 0xFFE88635);
+        }
+
+        // Main health fill bar (emerald -> amber -> crimson)
+        int hpW = Math.round(bw * hpFrac);
+        int hpCol = hpFrac >= 0.60f ? 0xFF34D388 : hpFrac >= 0.30f ? 0xFFF5B73B : 0xFFFF4655;
+        if (hpW > 0) {
+            gfx.fill(bx, by, bx + hpW, by + bh, hpCol);
+            // Subtle glossy top highlight
+            gfx.fill(bx, by, bx + hpW, by + 2, 0x33FFFFFF);
+        }
+
+        // Tactical shield bar overlay (glowing cyan strip right above HP bar when shield > 0)
+        if (shieldFrac > 0.0f) {
+            int sw = Math.max(2, Math.round(bw * shieldFrac));
+            gfx.fill(bx - 1, by - 5, bx + bw + 1, by - 1, 0xB80A1522);
+            gfx.fill(bx, by - 4, bx + sw, by - 2, 0xFF4BE8FF);
+        }
+
+        // Left: Numeric HP (+ Shield)
+        String hpText = TaczState.hp + " / " + TaczState.maxHp + (TaczState.shield > 0 ? " §b+" + TaczState.shield : "");
+        gfx.text(font, hpText, bx + 5, by + 2, 0xFFFFFFFF, true);
+
+        // Right: Armor % Damage Reduction (up to -60%)
+        String armText = TaczState.armorPct > 0 ? "§b减伤 -" + TaczState.armorPct + "%" : "§7无护甲 0%";
+        gfx.text(font, armText, bx + bw - font.width(armText) - 5, by + 2, 0xFFEBF6FF, true);
+    }
+
     public static void render(GuiGraphicsExtractor gfx, DeltaTracker delta) {
         Minecraft mc = Minecraft.getInstance();
         if (!TaczState.active || mc.player == null || mc.gui.screen() != null) return;

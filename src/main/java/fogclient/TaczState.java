@@ -48,6 +48,14 @@ public final class TaczState {
     public static float dmgTimer = 0.0f;
     public static float dmgIntensity = 0.0f;
 
+    // Player vitals for tactical hotbar HP bar (replaces vanilla hearts)
+    public static int hp = 100;
+    public static int maxHp = 100;
+    public static int shield = 0;
+    public static int armorPct = 0;
+    public static float smoothHp = 100.0f;
+    public static float trailHp = 100.0f;
+
     public static float inspectProgress = 0.0f;
     public static boolean inspecting = false;
 
@@ -81,6 +89,12 @@ public final class TaczState {
         dmgAngleDeg = 0.0f;
         dmgTimer = 0.0f;
         dmgIntensity = 0.0f;
+        hp = 100;
+        maxHp = 100;
+        shield = 0;
+        armorPct = 0;
+        smoothHp = 100.0f;
+        trailHp = 100.0f;
         inspecting = false;
         inspectProgress = 0.0f;
         latestRefit = null;
@@ -206,6 +220,16 @@ public final class TaczState {
 
         if (dmgTimer > 0.0f) {
             dmgTimer = Math.max(0.0f, dmgTimer - dt);
+        }
+
+        // Smooth tactical HP bar & trailing damage bar
+        float hpAlpha = 1.0f - (float) Math.exp(-14.0f * dt);
+        smoothHp += (hp - smoothHp) * hpAlpha;
+        if (Math.abs(hp - smoothHp) < 0.05f) smoothHp = hp;
+        if (trailHp > smoothHp) {
+            trailHp = Math.max(smoothHp, trailHp - 28.0f * dt);
+        } else {
+            trailHp = smoothHp;
         }
 
         if (boltCycling) {
